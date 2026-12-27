@@ -1,0 +1,43 @@
+
+from functools import lru_cache
+
+from pydantic import SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    # Application
+    APP_NAME: str = "Cozy Player"
+    APP_ENV: str = "development"
+    DEBUG: bool = True
+
+    # PostgreSQL
+    DATABASE_URL: str
+
+    # Redis
+    REDIS_URL: str = "redis://localhost:6379/0"
+
+    # MinIO
+    MINIO_ENDPOINT: str = "http://localhost:9000"
+    MINIO_ROOT_USER: str
+    MINIO_ROOT_PASSWORD: SecretStr
+    MINIO_BUCKET: str = "music"
+    MINIO_REGION: str = "us-east-1"
+
+    MAX_UPLOAD_SIZE: int = 500 * 1024 * 1024  # 500 MB
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=True,
+        extra="ignore",
+    )
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+
+
+settings = get_settings()
+

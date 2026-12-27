@@ -1,0 +1,261 @@
+
+import uuid
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Table,
+    Column,
+    Text,
+    Uuid,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+
+# --------------------------------------------------
+# Association table: Tracks <-> Artists
+# --------------------------------------------------
+
+track_artists = Table(
+    "track_artists",
+    Base.metadata,
+    Column(
+        "track_id",
+        Uuid(as_uuid=True),
+        ForeignKey("tracks.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "artist_id",
+        Uuid(as_uuid=True),
+        ForeignKey("artists.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+)
+
+
+# --------------------------------------------------
+# Timestamp mixin
+# --------------------------------------------------
+
+class TimestampMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+# --------------------------------------------------
+# User
+# --------------------------------------------------
+
+class User(TimestampMixin, Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    email: Mapped[str] = mapped_column(
+        String(255),
+        unique=True,
+        index=True,
+        nullable=False,
+    )
+
+    hashed_password: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    display_name: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        nullable=False,
+    )
+
+
+# --------------------------------------------------
+# Artist
+# --------------------------------------------------
+
+class Artist(TimestampMixin, Base):
+    __tablename__ = "artists"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+        index=True,
+    )
+
+    sort_name: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+
+    biography: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    albums: Mapped[list["Album"]] = relationship(
+        back_populates="artist",
+    )
+
+    tracks: Mapped[list["Track"]] = relationship(
+        secondary=track_artists,
+        back_populates="artists",
+    )
+
+
+# --------------------------------------------------
+# Album
+# --------------------------------------------------
+
+class Album(TimestampMixin, Base):
+    __tablename__ = "albums"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    title: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+        index=True,
+    )
+
+    release_year: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    cover_object_key: Mapped[str | None] = mapped_column(
+        String(512),
+        nullable=True,
+    )
+
+    artist_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("artists.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    artist: Mapped["Artist | None"] = relationship(
+        back_populates="albums",
+    )
+
+    tracks: Mapped[list["Track"]] = relationship(
+        back_populates="album",
+    )
+
+
+# --------------------------------------------------
+# Track
+# --------------------------------------------------
+
+class Track(TimestampMixin, Base):
+    __tablename__ = "tracks"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    title: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+        index=True,
+    )
+
+    duration_ms: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    track_number: Mapped[int | None] = mapped_column(
+        Integer,
+        nullable=True,
+    )
+
+    disc_number: Mapped[int] = mapped_column(
+        Integer,
+        default=1,
+        nullable=False,
+    )
+
+    original_filename: Mapped[str] = mapped_column(
+        String(512),
+        nullable=False,
+    )
+
+    storage_object_key: Mapped[str] = mapped_column(
+        String(512),
+        unique=True,
+        nullable=False,
+    )
+
+    mime_type: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    file_size: Mapped[int] = mapped_column(
+        BigInteger,
+        nullable=False,
+    )
+
+    codec: Mapped[str | None] = mapped_column(
+        String(50),
+        nullable=True,
+    )
+
+    album_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("albums.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
+    album: Mapped["Album | None"] = relationship(
+        back_populates="tracks",
+    )
+
+    artists: Mapped[list["Artist"]] = relationship(
+        secondary=track_artists,
+        back_populates="tracks",
+    )
