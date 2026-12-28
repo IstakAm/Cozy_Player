@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     JWT_SECRET_KEY: SecretStr
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
+    REFRESH_TOKEN_IDLE_DAYS: int = 7
+    REFRESH_TOKEN_ABSOLUTE_DAYS: int = 30
+
 
 
     model_config = SettingsConfigDict(

@@ -1,6 +1,6 @@
 
 import uuid
-
+from sqlalchemy import CheckConstraint
 from datetime import datetime
 
 from sqlalchemy import (
@@ -96,6 +96,12 @@ class User(TimestampMixin, Base):
         Boolean,
         default=True,
         nullable=False,
+    )
+
+    refresh_tokens: Mapped[list["RefreshToken"]] = relationship(
+    back_populates="user",
+    cascade="all, delete-orphan",
+    passive_deletes=True,
     )
 
 
@@ -258,4 +264,88 @@ class Track(TimestampMixin, Base):
     artists: Mapped[list["Artist"]] = relationship(
         secondary=track_artists,
         back_populates="tracks",
+    )
+
+
+
+
+# --------------------------------------------------
+# Refresh Token
+# --------------------------------------------------
+
+class RefreshToken(Base):
+    __tablename__ = "refresh_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+
+    family_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        nullable=False,
+        index=True,
+    )
+
+    token_hash: Mapped[str] = mapped_column(
+        String(64),
+        unique=True,
+        nullable=False,
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    absolute_expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+    )
+
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    replaced_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey("refresh_tokens.id", ondelete="SET NULL"),
+        nullable=True,
+        unique=True,
+    )
+
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True),
+        nullable=True,
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="refresh_tokens",
+    )
+
+    replaced_by: Mapped["RefreshToken | None"] = relationship(
+        remote_side="RefreshToken.id",
+        foreign_keys=[replaced_by_id],
+    )
+
+    __table_args__ = (
+    CheckConstraint(
+        "expires_at <= absolute_expires_at",
+        name="refresh_token_expiration_order",
+    ),
     )
