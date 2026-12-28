@@ -11,24 +11,29 @@ from app.db.base import Base
 
 # Import models here so Alembic can discover their metadata.
 from app.db import models  # noqa: F401
-
+import os
 
 config = context.config
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Use the application database URL.
+# Allow an explicit database URL override for migration testing.
+database_url = (
+    os.getenv("ALEMBIC_DATABASE_URL")
+    or settings.DATABASE_URL
+)
+
 config.set_main_option(
     "sqlalchemy.url",
-    settings.DATABASE_URL.replace("%", "%%"),
+    database_url.replace("%", "%%"),
 )
 
 target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    url = settings.DATABASE_URL
+    url = database_url
 
     context.configure(
         url=url,
