@@ -27,6 +27,8 @@ def verify_password(
 
 
 def create_access_token(subject: str) -> str:
+    if not subject:
+        raise ValueError("Token subject cannot be empty")
     expires_at = datetime.now(timezone.utc) + timedelta(
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
@@ -49,4 +51,7 @@ def decode_access_token(token: str) -> dict:
         token,
         settings.JWT_SECRET_KEY.get_secret_value(),
         algorithms=[JWT_ALGORITHM],
+        options={
+            "require": ["sub", "iat", "exp"],
+        },
     )

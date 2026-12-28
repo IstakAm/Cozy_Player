@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     # Authentication
     JWT_SECRET_KEY: SecretStr
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
 
 
 

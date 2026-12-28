@@ -4,22 +4,24 @@ from uuid import UUID
 
 import jwt
 
-from fastapi import Depends, HTTPException, status
-
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import Depends, HTTPException
+from fastapi.security import (
+    HTTPBearer,
+    HTTPAuthorizationCredentials,
+)
 
 from app.core.security import decode_access_token
-from app.db.models import User
-from app.db.session import get_db
+from app.schemas.auth import AuthenticatedUser
 
-
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 bearer_scheme = HTTPBearer()
 
-DBSession = Annotated[AsyncSession, Depends(get_db)]
 
+credentials_exception = HTTPException(
+    status_code=401,
+    detail="Could not validate credentials",
+    headers={"WWW-Authenticate": "Bearer"},
+)
 
 
 async def get_current_user(
@@ -27,19 +29,12 @@ async def get_current_user(
         HTTPAuthorizationCredentials,
         Depends(bearer_scheme),
     ],
-    db: DBSession,
-) -> User:
-
-    credentials_exception = HTTPException(
-        status_code=401,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-
-    token = credentials.credentials
+) -> AuthenticatedUser:
 
     try:
-        payload = decode_access_token(token)
+        payload = decode_access_token(
+            credentials.credentials
+        )
 
         subject = payload.get("sub")
 
@@ -51,17 +46,10 @@ async def get_current_user(
     except (jwt.InvalidTokenError, ValueError):
         raise credentials_exception
 
-    result = await db.execute(
-        select(User).where(User.id == user_id)
-    )
-
-    user = result.scalar_one_or_none()
-
-    if user is None or not user.is_active:
-        raise credentials_exception
-
-    return user
+    return AuthenticatedUser(id=user_id)
 
 
-
-CurrentUser = Annotated[User, Depends(get_current_user)]
+CurrentUser = Annotated[
+    AuthenticatedUser,
+    Depends(get_current_user),
+]

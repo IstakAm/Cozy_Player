@@ -14,9 +14,18 @@ from app.db.session import get_db
 from app.main import app
 
 
+from app.core.config import settings
+from app.infrastructure import redis as redis_module
+
+
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
     "sqlite+aiosqlite:///:memory:",
+)
+
+TEST_REDIS_URL = os.getenv(
+    "TEST_REDIS_URL",
+    "redis://redis:6379/1",
 )
 
 
@@ -44,7 +53,7 @@ async def db_session():
 
 
 @pytest_asyncio.fixture
-async def client(db_session):
+async def client(db_session, redis_client):
     async def override_get_db():
         yield db_session
 
@@ -59,3 +68,24 @@ async def client(db_session):
         yield test_client
 
     app.dependency_overrides.clear()
+
+
+
+@pytest_asyncio.fixture
+async def redis_client(monkeypatch):
+    monkeypatch.setattr(
+        settings,
+        "REDIS_URL",
+        TEST_REDIS_URL,
+    )
+
+    await redis_module.init_redis()
+
+    redis = redis_module.get_redis()
+
+    await redis.flushdb()
+
+    yield redis
+
+    await redis.flushdb()
+    await redis_module.close_redis()
