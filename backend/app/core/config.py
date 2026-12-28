@@ -26,6 +26,13 @@ class Settings(BaseSettings):
 
     MAX_UPLOAD_SIZE: int = 500 * 1024 * 1024  # 500 MB
 
+
+    # Authentication
+    JWT_SECRET_KEY: SecretStr
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+
+
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

@@ -14,6 +14,8 @@ from app.modules.artists.router import router as artists_router
 from app.modules.albums.router import router as albums_router
 from app.modules.tracks.router import router as tracks_router
 from app.modules.streaming.router import router as streaming_router
+from app.modules.auth.router import router as auth_router
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -68,5 +70,11 @@ app.include_router(
 
 app.include_router(
     streaming_router,
+    prefix="/api/v1",
+)
+
+
+app.include_router(
+    auth_router,
     prefix="/api/v1",
 )
