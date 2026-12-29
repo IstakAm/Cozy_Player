@@ -15,7 +15,7 @@ from app.main import app
 
 
 from app.core.config import settings
-from app.infrastructure import redis as redis_module
+from app.infrastructure.redis import redis_manager
 
 
 TEST_DATABASE_URL = os.getenv(
@@ -79,13 +79,13 @@ async def redis_client(monkeypatch):
         TEST_REDIS_URL,
     )
 
-    await redis_module.init_redis()
+    await redis_manager.connect()
 
-    redis = redis_module.get_redis()
+    redis = redis_manager.get_client()
 
     await redis.flushdb()
 
     yield redis
 
     await redis.flushdb()
-    await redis_module.close_redis()
+    await redis_manager.disconnect()

@@ -4,16 +4,31 @@ import pytest
 from fastapi import HTTPException
 from starlette.requests import Request
 
-from app.infrastructure.rate_limit import rate_limit
+from app.infrastructure.rate_limit import (
+    RateLimiter,
+    rate_limit,
+)
 
 
 class FakeRedis:
     def __init__(self):
         self.count = 0
+        self.deleted_keys = []
 
     async def eval(self, script, numkeys, key, window_ms):
         self.count += 1
         return [self.count, window_ms]
+
+    async def delete(self, key):
+        self.deleted_keys.append(key)
+
+
+class FakeRedisManager:
+    def __init__(self):
+        self.client = FakeRedis()
+
+    def get_client(self):
+        return self.client
 
 
 def make_request():
@@ -34,37 +49,33 @@ def make_request():
 
 
 @pytest.mark.asyncio
-async def test_rate_limit_allows_requests(monkeypatch):
-    fake_redis = FakeRedis()
-
-    monkeypatch.setattr(
-        "app.infrastructure.rate_limit.get_redis",
-        lambda: fake_redis,
-    )
+async def test_rate_limit_allows_requests():
+    manager = FakeRedisManager()
+    limiter = RateLimiter(manager)
 
     dependency = rate_limit(
         name="test",
         requests=5,
         window_seconds=60,
+        limiter=limiter,
     )
 
     for _ in range(5):
         await dependency(make_request())
 
+    assert manager.client.count == 5
+
 
 @pytest.mark.asyncio
-async def test_rate_limit_rejects_excess_requests(monkeypatch):
-    fake_redis = FakeRedis()
-
-    monkeypatch.setattr(
-        "app.infrastructure.rate_limit.get_redis",
-        lambda: fake_redis,
-    )
+async def test_rate_limit_rejects_excess_requests():
+    manager = FakeRedisManager()
+    limiter = RateLimiter(manager)
 
     dependency = rate_limit(
         name="test",
         requests=5,
         window_seconds=60,
+        limiter=limiter,
     )
 
     for _ in range(5):
@@ -74,4 +85,17 @@ async def test_rate_limit_rejects_excess_requests(monkeypatch):
         await dependency(make_request())
 
     assert exc.value.status_code == 429
-    assert "Retry-After" in exc.value.headers
+    assert exc.value.headers["Retry-After"] == "60"
+
+
+@pytest.mark.asyncio
+async def test_rate_limit_reset():
+    manager = FakeRedisManager()
+    limiter = RateLimiter(manager)
+
+    await limiter.reset(
+        name="login-email",
+        identity="user@example.com",
+    )
+
+    assert len(manager.client.deleted_keys) == 1

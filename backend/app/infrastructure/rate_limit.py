@@ -5,7 +5,10 @@ from math import ceil
 
 from fastapi import HTTPException, Request
 
-from app.infrastructure.redis import get_redis
+from app.infrastructure.redis import (
+    RedisManager,
+    redis_manager,
+)
 
 
 RATE_LIMIT_SCRIPT = """
@@ -21,53 +24,65 @@ return {current, ttl}
 """
 
 
-def _make_key(name: str, identity: str) -> str:
-    # Avoid storing raw email addresses in Redis keys.
-    identity_hash = hashlib.sha256(
-        identity.encode("utf-8")
-    ).hexdigest()
+class RateLimiter:
+    """Manages request rate limiting through Redis."""
 
-    return f"cozy-player:ratelimit:{name}:{identity_hash}"
+    def __init__(self, redis_manager: RedisManager):
+        self.redis_manager = redis_manager
 
+    @staticmethod
+    def _make_key(name: str, identity: str) -> str:
+        identity_hash = hashlib.sha256(
+            identity.encode("utf-8")
+        ).hexdigest()
 
-async def enforce_rate_limit(
-    *,
-    name: str,
-    identity: str,
-    requests: int,
-    window_seconds: int,
-) -> None:
-    key = _make_key(name, identity)
+        return f"cozy-player:ratelimit:{name}:{identity_hash}"
 
-    redis = get_redis()
+    async def enforce(
+        self,
+        *,
+        name: str,
+        identity: str,
+        requests: int,
+        window_seconds: int,
+    ) -> None:
+        key = self._make_key(name, identity)
 
-    current, ttl = await redis.eval(
-        RATE_LIMIT_SCRIPT,
-        1,
-        key,
-        window_seconds * 1000,
-    )
+        redis = self.redis_manager.get_client()
 
-    if current > requests:
-        retry_after = max(1, ceil(int(ttl) / 1000))
+        current, ttl = await redis.eval(
+            RATE_LIMIT_SCRIPT,
+            1,
+            key,
+            window_seconds * 1000,
+        )
 
-        raise HTTPException(
-            status_code=429,
-            detail="Too many requests",
-            headers={
-                "Retry-After": str(retry_after),
-            },
+        if current > requests:
+            retry_after = max(1, ceil(int(ttl) / 1000))
+
+            raise HTTPException(
+                status_code=429,
+                detail="Too many requests",
+                headers={
+                    "Retry-After": str(retry_after),
+                },
+            )
+
+    async def reset(
+        self,
+        *,
+        name: str,
+        identity: str,
+    ) -> None:
+        redis = self.redis_manager.get_client()
+
+        await redis.delete(
+            self._make_key(name, identity)
         )
 
 
-async def reset_rate_limit(
-    *,
-    name: str,
-    identity: str,
-) -> None:
-    redis = get_redis()
-
-    await redis.delete(_make_key(name, identity))
+# Application-level instance.
+rate_limiter = RateLimiter(redis_manager)
 
 
 def rate_limit(
@@ -76,6 +91,7 @@ def rate_limit(
     requests: int,
     window_seconds: int,
     identifier: Callable[[Request], str] | None = None,
+    limiter: RateLimiter = rate_limiter,
 ):
     async def dependency(request: Request) -> None:
         client_ip = (
@@ -90,7 +106,7 @@ def rate_limit(
             else client_ip
         )
 
-        await enforce_rate_limit(
+        await limiter.enforce(
             name=name,
             identity=identity,
             requests=requests,

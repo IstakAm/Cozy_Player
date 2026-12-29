@@ -14,7 +14,7 @@ from app.infrastructure.storage import check_storage
 
 
 from app.db.session import get_db
-from app.infrastructure.redis import get_redis
+from app.infrastructure.redis import redis_manager
 
 
 router = APIRouter(
@@ -51,7 +51,7 @@ async def database_health(
 @router.get("/redis")
 async def redis_health():
     try:
-        await get_redis().ping()
+        await redis_manager.get_client().ping()
 
         return {
             "status": "healthy",

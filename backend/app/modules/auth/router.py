@@ -19,8 +19,7 @@ from app.schemas.auth import (
 
 from app.infrastructure.rate_limit import (
     rate_limit,
-    enforce_rate_limit,
-    reset_rate_limit,
+    rate_limiter,
 )
 
 from uuid import UUID
@@ -77,7 +76,7 @@ async def login(
     normalized_email = data.email.strip().lower()
 
     # Limit attempts against this particular account.
-    await enforce_rate_limit(
+    await rate_limiter.enforce(
         name="login-email",
         identity=normalized_email,
         requests=5,
@@ -98,7 +97,7 @@ async def login(
         )
 
     # Successful authentication resets the email counter.
-    await reset_rate_limit(
+    await rate_limiter.reset(
         name="login-email",
         identity=normalized_email,
     )

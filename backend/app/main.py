@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from app.api.health import router as health_router
 from app.core.config import settings
 from app.db.session import close_db
-from app.infrastructure.redis import init_redis, close_redis
+from app.infrastructure.redis import redis_manager
 from app.infrastructure.storage import init_storage, close_storage
 
 
@@ -19,16 +19,15 @@ from app.modules.auth.router import router as auth_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await init_redis()
+    await redis_manager.connect()
 
     try:
         await init_storage()
-
         yield
 
     finally:
         await close_storage()
-        await close_redis()
+        await redis_manager.disconnect()
         await close_db()
 
 

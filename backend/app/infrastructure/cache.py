@@ -2,45 +2,52 @@
 import json
 from typing import Any
 
-from app.infrastructure.redis import get_redis
+from app.infrastructure.redis import RedisManager
 
 
-async def cache_get(key: str) -> Any | None:
-    redis = get_redis()
+class CacheService:
+    """Provides JSON-based caching operations through Redis."""
 
-    value = await redis.get(key)
+    def __init__(self, redis_manager: RedisManager):
+        self.redis_manager = redis_manager
 
-    if value is None:
-        return None
+    async def get(self, key: str) -> Any | None:
+        redis = self.redis_manager.get_client()
 
-    return json.loads(value)
+        value = await redis.get(key)
 
+        if value is None:
+            return None
 
-async def cache_set(
-    key: str,
-    value: Any,
-    ttl: int = 300,
-) -> None:
-    redis = get_redis()
+        return json.loads(value)
 
-    serialized = json.dumps(value)
+    async def set(
+        self,
+        key: str,
+        value: Any,
+        ttl: int = 300,
+    ) -> None:
+        redis = self.redis_manager.get_client()
 
-    await redis.set(
-        key,
-        serialized,
-        ex=ttl,
-    )
+        serialized = json.dumps(value)
 
+        await redis.set(
+            key,
+            serialized,
+            ex=ttl,
+        )
 
-async def cache_delete(key: str) -> None:
-    redis = get_redis()
+    async def delete(self, key: str) -> None:
+        redis = self.redis_manager.get_client()
 
-    await redis.delete(key)
-
-
-async def cache_delete_pattern(pattern: str) -> None:
-    redis = get_redis()
-
-    # Scan avoids blocking Redis with the KEYS command.
-    async for key in redis.scan_iter(match=pattern, count=100):
         await redis.delete(key)
+
+    async def delete_pattern(self, pattern: str) -> None:
+        redis = self.redis_manager.get_client()
+
+        # Scan avoids blocking Redis with the KEYS command.
+        async for key in redis.scan_iter(
+            match=pattern,
+            count=100,
+        ):
+            await redis.delete(key)
