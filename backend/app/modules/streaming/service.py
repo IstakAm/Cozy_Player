@@ -1,11 +1,10 @@
 
+from collections.abc import AsyncIterator
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from app.db.models import Track
+from app.infrastructure.storage import ObjectStorage
 from app.modules.tracks.repository import TrackRepository
-
 
 class RangeNotSatisfiable(Exception):
     pass
@@ -66,11 +65,31 @@ def parse_range_header(
     return start, end
 
 
-async def get_track_for_stream(
-    db: AsyncSession,
-    track_id: UUID,
-) -> Track | None:
+class StreamingService:
+    """Handles track retrieval and audio streaming."""
 
-    repository = TrackRepository(db)
+    def __init__(
+        self,
+        repository: TrackRepository,
+        storage: ObjectStorage,
+    ):
+        self.repository = repository
+        self.storage = storage
 
-    return await repository.get_by_id(track_id)
+    async def get_track_for_stream(
+        self,
+        track_id: UUID,
+    ) -> Track | None:
+        return await self.repository.get_by_id(track_id)
+
+    def stream_object(
+        self,
+        object_key: str,
+        start: int | None = None,
+        end: int | None = None,
+    ) -> AsyncIterator[bytes]:
+        return self.storage.stream_object(
+            object_key=object_key,
+            start=start,
+            end=end,
+        )

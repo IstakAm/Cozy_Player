@@ -1,3 +1,4 @@
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Artist
@@ -7,22 +8,27 @@ from app.schemas.artist import ArtistCreate
 
 class ArtistService:
 
-    @staticmethod
-    async def get_artists(
+    def __init__(
+        self,
         db: AsyncSession,
+        repository: ArtistRepository,
+    ):
+        self.db = db
+        self.repository = repository
+
+    async def get_artists(
+        self,
         offset: int = 0,
         limit: int = 50,
-    ):
-        repository = ArtistRepository(db)
+    ) -> list[Artist]:
 
-        return await repository.get_all(
+        return await self.repository.get_all(
             offset,
             limit,
         )
 
-    @staticmethod
     async def create_artist(
-        db: AsyncSession,
+        self,
         data: ArtistCreate,
     ) -> Artist:
 
@@ -33,14 +39,13 @@ class ArtistService:
         )
 
         try:
-            repository = ArtistRepository(db)
+            artist = await self.repository.create(artist)
 
-            artist = await repository.create(artist)
-            await db.commit()
-            await db.refresh(artist)
+            await self.db.commit()
+            await self.db.refresh(artist)
 
             return artist
 
         except Exception:
-            await db.rollback()
+            await self.db.rollback()
             raise

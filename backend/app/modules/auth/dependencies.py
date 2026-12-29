@@ -1,4 +1,10 @@
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.session import get_db
+from app.modules.auth.repository import UserRepository
+from app.modules.auth.service import AuthService
+
 from typing import Annotated
 from uuid import UUID
 
@@ -53,3 +59,20 @@ CurrentUser = Annotated[
     AuthenticatedUser,
     Depends(get_current_user),
 ]
+
+
+
+DBSession = Annotated[
+    AsyncSession,
+    Depends(get_db),
+]
+
+
+async def get_auth_service(
+    db: DBSession,
+) -> AuthService:
+
+    return AuthService(
+        db=db,
+        repository=UserRepository(db),
+    )

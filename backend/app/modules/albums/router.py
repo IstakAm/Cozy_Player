@@ -1,45 +1,45 @@
+
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi_utils.cbv import cbv
 
-from app.db.session import get_db
+from app.modules.albums.dependencies import get_album_service
 from app.modules.albums.service import AlbumService
 from app.schemas.album import AlbumCreate, AlbumResponse
 
 
 router = APIRouter(
-    prefix="/albums",
     tags=["Albums"],
 )
 
 
-DBSession = Annotated[AsyncSession, Depends(get_db)]
+@cbv(router)
+class AlbumView:
+    service: AlbumService = Depends(get_album_service)
 
 
-@router.get(
-    "",
-    response_model=list[AlbumResponse],
-)
-async def list_albums(
-    db: DBSession,
-    offset: Annotated[int, Query(ge=0)] = 0,
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-):
-    return await AlbumService.get_albums(
-        db,
-        offset,
-        limit,
+    @router.get(
+        "/albums",
+        response_model=list[AlbumResponse],
     )
+    async def list_albums(
+        self,
+        offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ):
+        return await self.service.get_albums(
+            offset=offset,
+            limit=limit,
+        )
 
-
-@router.post(
-    "",
-    response_model=AlbumResponse,
-    status_code=status.HTTP_201_CREATED,
-)
-async def create_album(
-    data: AlbumCreate,
-    db: DBSession,
-):
-    return await AlbumService.create_album(db, data)
+    @router.post(
+        "/albums",
+        response_model=AlbumResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    async def create_album(
+        self,
+        data: AlbumCreate,
+    ):
+        return await self.service.create_album(data)

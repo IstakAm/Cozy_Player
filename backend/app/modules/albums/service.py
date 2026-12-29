@@ -1,3 +1,4 @@
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Album
@@ -6,23 +7,29 @@ from app.schemas.album import AlbumCreate
 
 
 class AlbumService:
+    """Handles album-related business logic."""
 
-    @staticmethod
-    async def get_albums(
+    def __init__(
+        self,
         db: AsyncSession,
+        repository: AlbumRepository,
+    ):
+        self.db = db
+        self.repository = repository
+
+    async def get_albums(
+        self,
         offset: int = 0,
         limit: int = 50,
-    ):
-        repository = AlbumRepository(db)
+    ) -> list[Album]:
 
-        return await repository.get_all(
-            offset,
-            limit,
+        return await self.repository.get_all(
+            offset=offset,
+            limit=limit,
         )
 
-    @staticmethod
     async def create_album(
-        db: AsyncSession,
+        self,
         data: AlbumCreate,
     ) -> Album:
 
@@ -33,13 +40,13 @@ class AlbumService:
         )
 
         try:
-            repository = AlbumRepository(db)
-            album = await repository.create(album)
-            await db.commit()
-            await db.refresh(album)
+            album = await self.repository.create(album)
+
+            await self.db.commit()
+            await self.db.refresh(album)
 
             return album
 
         except Exception:
-            await db.rollback()
+            await self.db.rollback()
             raise

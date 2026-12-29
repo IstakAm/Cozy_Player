@@ -1,4 +1,5 @@
-from sqlalchemy import select
+from uuid import UUID
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import (
@@ -7,63 +8,77 @@ from app.core.security import (
     create_access_token,
 )
 from app.db.models import User
+from app.modules.auth.repository import UserRepository
 from app.schemas.auth import UserRegister
 
 
-async def register_user(
-    db: AsyncSession,
-    data: UserRegister,
-) -> User:
+class AuthService:
+    """Handles authentication and user-related business logic."""
 
-    email = data.email.strip().lower()
+    def __init__(
+        self,
+        db: AsyncSession,
+        repository: UserRepository,
+    ):
+        self.db = db
+        self.repository = repository
 
+    async def register_user(
+        self,
+        data: UserRegister,
+    ) -> User:
 
-    result = await db.execute(
-        select(User).where(User.email == email)
-    )
+        email = data.email.strip().lower()
 
-    existing_user = result.scalar_one_or_none()
+        existing_user = await self.repository.get_by_email(
+            email,
+        )
 
-    if existing_user:
-        raise ValueError("Email already registered")
+        if existing_user:
+            raise ValueError("Email already registered")
 
-    user = User(
-        email=email,
-        hashed_password=hash_password(data.password),
-        display_name=data.display_name,
-    )
+        user = User(
+            email=email,
+            hashed_password=hash_password(data.password),
+            display_name=data.display_name,
+        )
 
-    try:
-        db.add(user)
-        await db.commit()
-        await db.refresh(user)
+        try:
+            user = await self.repository.create(user)
 
-        return user
+            await self.db.commit()
 
-    except Exception:
-        await db.rollback()
-        raise
+            return user
 
+        except Exception:
+            await self.db.rollback()
+            raise
 
-async def authenticate_user(
-    db: AsyncSession,
-    email: str,
-    password: str,
-) -> str | None:
+    async def authenticate_user(
+        self,
+        email: str,
+        password: str,
+    ) -> str | None:
 
-    result = await db.execute(
-        select(User).where(User.email == email)
-    )
+        user = await self.repository.get_by_email(email)
 
-    user = result.scalar_one_or_none()
+        if user is None:
+            return None
 
-    if user is None:
-        return None
+        if not verify_password(
+            password,
+            user.hashed_password,
+        ):
+            return None
 
-    if not verify_password(password, user.hashed_password):
-        return None
+        if not user.is_active:
+            return None
 
-    if not user.is_active:
-        return None
+        return create_access_token(str(user.id))
 
-    return create_access_token(str(user.id))
+    async def get_user(
+        self,
+        user_id: UUID,
+    ) -> User | None:
+
+        return await self.repository.get_by_id(user_id)
