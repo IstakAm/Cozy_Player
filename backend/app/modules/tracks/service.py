@@ -7,10 +7,7 @@ from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Track
-from app.infrastructure.storage import (
-    upload_file,
-    delete_object,
-)
+from app.infrastructure.storage import object_storage
 from app.modules.artists.repository import ArtistRepository
 from app.modules.albums.repository import AlbumRepository
 from app.modules.tracks.repository import TrackRepository
@@ -62,7 +59,7 @@ async def upload_track(
     )
 
     # Store audio in MinIO first.
-    await upload_file(
+    await object_storage.upload_file(
         object_key=object_key,
         file_obj=file.file,
         file_size=file_size,
@@ -73,8 +70,9 @@ async def upload_track(
         artists = []
 
         if metadata["artist"]:
-            artist = await ArtistRepository.get_or_create(
-                db,
+            artist_repository = ArtistRepository(db)
+
+            artist = await artist_repository.get_or_create(
                 metadata["artist"],
             )
 
@@ -83,8 +81,9 @@ async def upload_track(
         album = None
 
         if metadata["album"]:
-            album = await AlbumRepository.get_or_create(
-                db,
+            album_repository = AlbumRepository(db)
+
+            album = await album_repository.get_or_create(
                 title=metadata["album"],
                 artist_id=artists[0].id if artists else None,
                 release_year=metadata["year"],
@@ -104,7 +103,8 @@ async def upload_track(
             artists=artists,
         )
 
-        track = await TrackRepository.create(db, track)
+        track_repository = TrackRepository(db)
+        track = await track_repository.create(track)
 
         await db.commit()
 
@@ -116,7 +116,7 @@ async def upload_track(
         # PostgreSQL and MinIO don't share a transaction.
         # Remove the uploaded object if database persistence fails.
         try:
-            await delete_object(object_key)
+            await object_storage.delete_object(object_key)
         except Exception:
             logger.exception(
                 "Failed to clean up MinIO object %s",

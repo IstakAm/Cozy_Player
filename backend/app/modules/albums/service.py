@@ -13,8 +13,9 @@ class AlbumService:
         offset: int = 0,
         limit: int = 50,
     ):
-        return await AlbumRepository.get_all(
-            db,
+        repository = AlbumRepository(db)
+
+        return await repository.get_all(
             offset,
             limit,
         )
@@ -32,7 +33,8 @@ class AlbumService:
         )
 
         try:
-            album = await AlbumRepository.create(db, album)
+            repository = AlbumRepository(db)
+            album = await repository.create(album)
             await db.commit()
             await db.refresh(album)
 

@@ -7,8 +7,7 @@ from app.api.health import router as health_router
 from app.core.config import settings
 from app.db.session import close_db
 from app.infrastructure.redis import redis_manager
-from app.infrastructure.storage import init_storage, close_storage
-
+from app.infrastructure.storage import object_storage
 
 from app.modules.artists.router import router as artists_router
 from app.modules.albums.router import router as albums_router
@@ -22,11 +21,11 @@ async def lifespan(app: FastAPI):
     await redis_manager.connect()
 
     try:
-        await init_storage()
+        await object_storage.connect()
         yield
 
     finally:
-        await close_storage()
+        await object_storage.disconnect()
         await redis_manager.disconnect()
         await close_db()
 

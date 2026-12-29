@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from botocore.exceptions import BotoCoreError, ClientError
 
-from app.infrastructure.storage import check_storage
+from app.infrastructure.storage import object_storage
 
 
 from app.db.session import get_db
@@ -88,7 +88,7 @@ async def rate_limit_demo():
 @router.get("/storage")
 async def storage_health():
     try:
-        await check_storage()
+        await object_storage.check_health()
 
         return {
             "status": "healthy",

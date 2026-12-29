@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_db
-from app.infrastructure.storage import stream_object
+from app.infrastructure.storage import object_storage
 from app.modules.streaming.service import (
     RangeNotSatisfiable,
     get_track_for_stream,
@@ -99,7 +99,7 @@ async def stream_track(
         )
 
     return StreamingResponse(
-        stream_object(
+        object_storage.stream_object(
             object_key=track.storage_object_key,
             start=start,
             end=end,

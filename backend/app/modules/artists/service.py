@@ -13,8 +13,9 @@ class ArtistService:
         offset: int = 0,
         limit: int = 50,
     ):
-        return await ArtistRepository.get_all(
-            db,
+        repository = ArtistRepository(db)
+
+        return await repository.get_all(
             offset,
             limit,
         )
@@ -32,7 +33,9 @@ class ArtistService:
         )
 
         try:
-            artist = await ArtistRepository.create(db, artist)
+            repository = ArtistRepository(db)
+
+            artist = await repository.create(artist)
             await db.commit()
             await db.refresh(artist)
 

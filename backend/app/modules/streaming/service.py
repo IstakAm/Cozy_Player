@@ -71,7 +71,6 @@ async def get_track_for_stream(
     track_id: UUID,
 ) -> Track | None:
 
-    return await TrackRepository.get_by_id(
-        db,
-        track_id,
-    )
+    repository = TrackRepository(db)
+
+    return await repository.get_by_id(track_id)

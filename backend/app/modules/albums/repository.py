@@ -1,25 +1,25 @@
+
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Album
-from sqlalchemy import func, select
-
-
 
 
 class AlbumRepository:
+    """Handles database operations for albums."""
 
+    def __init__(self, db: AsyncSession):
+        self.db = db
 
-
-    @staticmethod
     async def get_or_create(
-        db: AsyncSession,
+        self,
         title: str,
         artist_id: UUID | None,
         release_year: int | None = None,
     ) -> Album:
+
         query = select(Album).where(
             func.lower(Album.title) == title.lower()
         )
@@ -29,7 +29,7 @@ class AlbumRepository:
         else:
             query = query.where(Album.artist_id == artist_id)
 
-        result = await db.execute(query)
+        result = await self.db.execute(query)
 
         album = result.scalar_one_or_none()
 
@@ -40,21 +40,18 @@ class AlbumRepository:
                 release_year=release_year,
             )
 
-            db.add(album)
-            await db.flush()
+            self.db.add(album)
+            await self.db.flush()
 
         return album
 
-
-
-    @staticmethod
     async def get_all(
-        db: AsyncSession,
+        self,
         offset: int = 0,
         limit: int = 50,
     ) -> list[Album]:
 
-        result = await db.execute(
+        result = await self.db.execute(
             select(Album)
             .order_by(Album.title)
             .offset(offset)
@@ -63,13 +60,12 @@ class AlbumRepository:
 
         return list(result.scalars().all())
 
-    @staticmethod
     async def get_by_id(
-        db: AsyncSession,
+        self,
         album_id: UUID,
     ) -> Album | None:
 
-        result = await db.execute(
+        result = await self.db.execute(
             select(Album).where(
                 Album.id == album_id
             )
@@ -77,14 +73,14 @@ class AlbumRepository:
 
         return result.scalar_one_or_none()
 
-    @staticmethod
     async def create(
-        db: AsyncSession,
+        self,
         album: Album,
     ) -> Album:
 
-        db.add(album)
-        await db.flush()
-        await db.refresh(album)
+        self.db.add(album)
+
+        await self.db.flush()
+        await self.db.refresh(album)
 
         return album

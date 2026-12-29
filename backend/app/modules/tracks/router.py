@@ -30,8 +30,9 @@ async def list_tracks(
     offset: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
 ):
-    return await TrackRepository.get_all(
-        db,
+    repository = TrackRepository(db)
+
+    return await repository.get_all(
         offset,
         limit,
     )
@@ -45,8 +46,8 @@ async def get_track(
     track_id: UUID,
     db: DBSession,
 ):
-    track = await TrackRepository.get_by_id(
-        db,
+    repository = TrackRepository(db)
+    track = await repository.get_by_id(
         track_id,
     )
 
