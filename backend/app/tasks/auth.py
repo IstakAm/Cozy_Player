@@ -11,7 +11,8 @@ from app.modules.auth.cleanup_service import (
 from app.modules.auth.refresh_token_repository import (
     RefreshTokenRepository,
 )
-
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import TimeoutError as SQLAlchemyTimeoutError
 
 logger = get_task_logger(__name__)
 
@@ -40,7 +41,25 @@ async def run_refresh_token_cleanup() -> int:
         await database_manager.disconnect()
 
 
-@celery_app.task(name="auth.cleanup_refresh_tokens")
+@celery_app.task(
+    name="auth.cleanup_refresh_tokens",
+
+    autoretry_for=(
+        OperationalError,
+        SQLAlchemyTimeoutError,
+        ConnectionError,
+        TimeoutError,
+    ),
+
+    max_retries=3,
+
+    retry_backoff=10,
+    retry_backoff_max=60,
+    retry_jitter=True,
+
+    acks_late=True,
+    reject_on_worker_lost=False,
+)
 def cleanup_refresh_tokens() -> int:
 
     deleted = asyncio.run(
