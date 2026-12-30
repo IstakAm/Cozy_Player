@@ -9,6 +9,12 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
+from uuid import UUID
+
+from sqlalchemy import insert
+
+from app.db.models import Role
+
 from app.db.base import Base
 from app.db.session import get_db
 from app.main import app
@@ -34,7 +40,33 @@ async def db_session():
     engine = create_async_engine(TEST_DATABASE_URL)
 
     async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+        await connection.run_sync(
+            Base.metadata.create_all
+        )
+
+        await connection.execute(
+            insert(Role.__table__),
+            [
+                {
+                    "id": UUID(
+                        "00000000-0000-4000-8000-000000000001"
+                    ),
+                    "name": "user",
+                    "description": (
+                        "Standard music library access"
+                    ),
+                },
+                {
+                    "id": UUID(
+                        "00000000-0000-4000-8000-000000000002"
+                    ),
+                    "name": "admin",
+                    "description": (
+                        "Shared music library administration"
+                    ),
+                },
+            ],
+        )
 
     test_session_factory = async_sessionmaker(
         bind=engine,

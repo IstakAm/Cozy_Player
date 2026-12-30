@@ -2,6 +2,7 @@ from uuid import UUID
 from app.modules.auth.exceptions import (
     EmailAlreadyRegisteredError,
 )
+from app.modules.auth.role_repository import RoleRepository
 from pydantic import SecretStr
 from sqlalchemy.ext.asyncio import AsyncSession
 from datetime import datetime, timezone
@@ -39,10 +40,12 @@ class AuthService:
         db: AsyncSession,
         repository: UserRepository,
         refresh_token_repository: RefreshTokenRepository,
+        role_repository: RoleRepository,
     ):
         self.db = db
         self.repository = repository
         self.refresh_token_repository = refresh_token_repository
+        self.role_repository = role_repository
 
     async def register_user(
         self,
@@ -67,8 +70,23 @@ class AuthService:
             hashed_password=hashed_password,
             display_name=data.display_name,
         )
+
         try:
+            default_role = await self.role_repository.get_by_name(
+                "user",
+            )
+
+            if default_role is None:
+                raise RuntimeError(
+                    "Default user role is missing"
+                )
+
             user = await self.repository.create(user)
+
+            await self.role_repository.assign_role(
+                user_id=user.id,
+                role_id=default_role.id,
+            )
 
             await self.db.commit()
 
@@ -77,7 +95,6 @@ class AuthService:
         except Exception:
             await self.db.rollback()
             raise
-
     async def authenticate_user(
         self,
         email: str,

@@ -17,7 +17,7 @@ from fastapi.security import (
     HTTPBearer,
     HTTPAuthorizationCredentials,
 )
-
+from app.modules.auth.role_repository import RoleRepository
 from app.core.security import decode_access_token
 from app.schemas.auth import AuthenticatedUser
 
@@ -78,4 +78,5 @@ async def get_auth_service(
         db=db,
         repository=UserRepository(db),
         refresh_token_repository=RefreshTokenRepository(db),
+        role_repository=RoleRepository(db),
     )
