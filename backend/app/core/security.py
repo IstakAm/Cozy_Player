@@ -1,14 +1,36 @@
 
 from datetime import datetime, timedelta, timezone
-
+import secrets
 import jwt
 from pwdlib import PasswordHash
 
 from app.core.config import settings
-
+from anyio import CapacityLimiter, to_thread
+from anyio.lowlevel import RunVar
 
 password_hash = PasswordHash.recommended()
 
+DUMMY_PASSWORD_HASH = password_hash.hash(
+    secrets.token_urlsafe(32)
+)
+
+_password_limiter: RunVar[CapacityLimiter] = RunVar(
+    "password_limiter"
+)
+
+
+def get_password_limiter() -> CapacityLimiter:
+
+    limiter = _password_limiter.get(None)
+
+    if limiter is None:
+        limiter = CapacityLimiter(
+            settings.PASSWORD_HASH_CONCURRENCY,
+        )
+
+        _password_limiter.set(limiter)
+
+    return limiter
 JWT_ALGORITHM = "HS256"
 
 
@@ -54,4 +76,32 @@ def decode_access_token(token: str) -> dict:
         options={
             "require": ["sub", "iat", "exp"],
         },
+    )
+
+
+
+
+async def hash_password_async(
+    password: str,
+) -> str:
+
+    return await to_thread.run_sync(
+        hash_password,
+        password,
+        limiter=get_password_limiter(),
+        abandon_on_cancel=False,
+    )
+
+
+async def verify_password_async(
+    plain_password: str,
+    hashed_password: str,
+) -> bool:
+
+    return await to_thread.run_sync(
+        verify_password,
+        plain_password,
+        hashed_password,
+        limiter=get_password_limiter(),
+        abandon_on_cancel=False,
     )

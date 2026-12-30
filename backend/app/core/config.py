@@ -1,7 +1,7 @@
 
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,8 @@ class Settings(BaseSettings):
 
     MAX_UPLOAD_SIZE: int = 500 * 1024 * 1024  # 500 MB
 
+    # Celery
+    CELERY_BROKER_URL: str = "redis://localhost:6379/2"
 
     # Authentication
     JWT_SECRET_KEY: SecretStr
@@ -34,6 +36,13 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_IDLE_DAYS: int = 7
     REFRESH_TOKEN_ABSOLUTE_DAYS: int = 30
 
+    REFRESH_TOKEN_COOKIE_NAME: str = "refresh_token"
+    REFRESH_TOKEN_COOKIE_PATH: str = "/api/v1/auth"
+
+    PASSWORD_HASH_CONCURRENCY: int = Field(
+    default=4,
+    ge=1,
+    )
 
 
     model_config = SettingsConfigDict(

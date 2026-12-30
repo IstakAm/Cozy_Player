@@ -1,7 +1,7 @@
 
 from uuid import UUID
-
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr
+from datetime import datetime
 
 
 class UserRegister(BaseModel):
@@ -12,8 +12,10 @@ class UserRegister(BaseModel):
 
 class UserLogin(BaseModel):
     email: EmailStr
-    password: str
-
+    password: str = Field(
+        min_length=1,
+        max_length=128,
+    )
 
 class UserResponse(BaseModel):
     id: UUID
@@ -31,3 +33,9 @@ class TokenResponse(BaseModel):
 
 class AuthenticatedUser(BaseModel):
     id: UUID
+
+
+class AuthTokenResult(BaseModel):
+    access_token: SecretStr
+    refresh_token: SecretStr
+    refresh_expires_at: datetime

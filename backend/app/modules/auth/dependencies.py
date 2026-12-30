@@ -4,7 +4,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.session import get_db
 from app.modules.auth.repository import UserRepository
 from app.modules.auth.service import AuthService
-
+from app.modules.auth.refresh_token_repository import (
+    RefreshTokenRepository,
+)
 from typing import Annotated
 from uuid import UUID
 
@@ -75,4 +77,5 @@ async def get_auth_service(
     return AuthService(
         db=db,
         repository=UserRepository(db),
+        refresh_token_repository=RefreshTokenRepository(db),
     )

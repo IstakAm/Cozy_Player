@@ -5,7 +5,7 @@ from fastapi import FastAPI
 
 from app.api.health import router as health_router
 from app.core.config import settings
-from app.db.session import close_db
+from app.db.session import database_manager
 from app.infrastructure.redis import redis_manager
 from app.infrastructure.storage import object_storage
 
@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
     finally:
         await object_storage.disconnect()
         await redis_manager.disconnect()
-        await close_db()
+        await database_manager.disconnect()
 
 
 app = FastAPI(

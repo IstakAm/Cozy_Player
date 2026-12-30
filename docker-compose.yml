@@ -1,6 +1,7 @@
 
 services:
   api:
+    image: cozy-player-backend:local
     build:
       context: ./backend
     container_name: cozy-api
@@ -70,7 +71,73 @@ services:
       - minio_data:/data
     restart: unless-stopped
 
+
+  worker:
+    image: cozy-player-backend:local
+    pull_policy: never
+    container_name: cozy-worker
+
+    user: cozy
+    init: true
+
+    command:
+      - /app/.venv/bin/celery
+      - -A
+      - app.core.celery:celery_app
+      - worker
+      - --loglevel=INFO
+      - --pool=prefork
+      - --concurrency=2
+
+    volumes:
+      - ./backend/app:/app/app
+
+    env_file:
+      - .env
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
+  beat:
+    image: cozy-player-backend:local
+    pull_policy: never
+    container_name: cozy-beat
+
+    user: cozy
+    init: true
+
+    command:
+      - /app/.venv/bin/celery
+      - -A
+      - app.core.celery:celery_app
+      - beat
+      - --loglevel=INFO
+      - --schedule=/var/lib/celery/celerybeat-schedule
+      - --pidfile=
+
+    volumes:
+      - ./backend/app:/app/app
+      - celery_beat_data:/var/lib/celery
+
+    env_file:
+      - .env
+
+    depends_on:
+      redis:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+
 volumes:
   postgres_data:
   redis_data:
   minio_data:
+  celery_beat_data:
+
