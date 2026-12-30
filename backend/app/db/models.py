@@ -43,6 +43,30 @@ track_artists = Table(
 )
 
 
+
+# --------------------------------------------------
+# Association table: Users <-> Roles
+# --------------------------------------------------
+
+user_roles = Table(
+    "user_roles",
+    Base.metadata,
+    Column(
+        "user_id",
+        Uuid(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "role_id",
+        Uuid(as_uuid=True),
+        ForeignKey("roles.id", ondelete="CASCADE"),
+        primary_key=True,
+        index=True,
+    ),
+)
+
+
 # --------------------------------------------------
 # Timestamp mixin
 # --------------------------------------------------
@@ -102,6 +126,48 @@ class User(TimestampMixin, Base):
     back_populates="user",
     cascade="all, delete-orphan",
     passive_deletes=True,
+    )
+
+
+    roles: Mapped[list["Role"]] = relationship(
+    secondary=user_roles,
+    back_populates="users",
+    passive_deletes=True,
+    lazy="raise",
+    )
+
+
+
+
+# --------------------------------------------------
+# Role
+# --------------------------------------------------
+
+class Role(Base):
+    __tablename__ = "roles"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(50),
+        unique=True,
+        nullable=False,
+    )
+
+    description: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    users: Mapped[list["User"]] = relationship(
+        secondary=user_roles,
+        back_populates="roles",
+        passive_deletes=True,
+        lazy="raise",
     )
 
 
