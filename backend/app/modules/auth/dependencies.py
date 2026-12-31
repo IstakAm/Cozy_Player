@@ -80,3 +80,32 @@ async def get_auth_service(
         refresh_token_repository=RefreshTokenRepository(db),
         role_repository=RoleRepository(db),
     )
+
+
+
+
+async def get_current_admin(
+    current_user: CurrentUser,
+    db: DBSession,
+) -> AuthenticatedUser:
+
+    repository = RoleRepository(db)
+
+    is_admin = await repository.has_active_role(
+        user_id=current_user.id,
+        role_name="admin",
+    )
+
+    if not is_admin:
+        raise HTTPException(
+            status_code=403,
+            detail="Administrator privileges required",
+        )
+
+    return current_user
+
+
+AdminUser = Annotated[
+    AuthenticatedUser,
+    Depends(get_current_admin),
+]
