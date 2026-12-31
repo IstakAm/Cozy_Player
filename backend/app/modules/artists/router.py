@@ -6,7 +6,10 @@ from fastapi_utils.cbv import cbv
 from app.modules.artists.dependencies import get_artist_service
 from app.modules.artists.service import ArtistService
 from app.schemas.artist import ArtistCreate, ArtistResponse
-
+from app.modules.auth.dependencies import (
+    get_current_user,
+    get_current_admin,
+)
 
 router = APIRouter(
     tags=["Artists"],
@@ -21,6 +24,7 @@ class ArtistView:
     @router.get(
         "/artists",
         response_model=list[ArtistResponse],
+        dependencies=[Depends(get_current_user)],
     )
     async def list_artists(
         self,
@@ -36,6 +40,7 @@ class ArtistView:
         "/artists",
         response_model=ArtistResponse,
         status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(get_current_admin)],
     )
     async def create_artist(
         self,

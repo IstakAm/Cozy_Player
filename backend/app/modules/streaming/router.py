@@ -12,7 +12,7 @@ from app.modules.streaming.service import (
     StreamingService,
     parse_range_header,
 )
-
+from app.modules.auth.dependencies import get_current_user
 
 router = APIRouter(
     tags=["Streaming"],
@@ -24,7 +24,10 @@ class StreamingView:
 
     service: StreamingService = Depends(get_streaming_service)
 
-    @router.get("/{track_id}/stream" if False else "/tracks/{track_id}/stream")
+    @router.get(
+        "/tracks/{track_id}/stream",
+        dependencies=[Depends(get_current_user)],
+    )
     async def stream_track(
         self,
         track_id: UUID,

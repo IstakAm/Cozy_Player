@@ -1,10 +1,10 @@
-
 import pytest
 
 
 @pytest.mark.asyncio
-async def test_create_artist(client):
-    response = await client.post(
+async def test_create_artist(admin_client):
+
+    response = await admin_client.post(
         "/api/v1/artists",
         json={
             "name": "Pink Floyd",
@@ -23,13 +23,21 @@ async def test_create_artist(client):
 
 
 @pytest.mark.asyncio
-async def test_list_artists(client):
-    await client.post(
+async def test_list_artists(
+    admin_client,
+    authenticated_client,
+):
+
+    create_response = await admin_client.post(
         "/api/v1/artists",
         json={"name": "Pink Floyd"},
     )
 
-    response = await client.get("/api/v1/artists")
+    assert create_response.status_code == 201
+
+    response = await authenticated_client.get(
+        "/api/v1/artists"
+    )
 
     assert response.status_code == 200
     assert len(response.json()) == 1
@@ -37,8 +45,9 @@ async def test_list_artists(client):
 
 
 @pytest.mark.asyncio
-async def test_create_artist_validation(client):
-    response = await client.post(
+async def test_create_artist_validation(admin_client):
+
+    response = await admin_client.post(
         "/api/v1/artists",
         json={"name": ""},
     )

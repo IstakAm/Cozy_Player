@@ -2,7 +2,7 @@
 import uuid
 from sqlalchemy import CheckConstraint
 from datetime import datetime
-
+from sqlalchemy import UniqueConstraint, false
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -132,6 +132,14 @@ class User(TimestampMixin, Base):
     roles: Mapped[list["Role"]] = relationship(
     secondary=user_roles,
     back_populates="users",
+    passive_deletes=True,
+    lazy="raise",
+    )
+
+
+    playlists: Mapped[list["Playlist"]] = relationship(
+    back_populates="user",
+    cascade="all, delete-orphan",
     passive_deletes=True,
     lazy="raise",
     )
@@ -333,6 +341,14 @@ class Track(TimestampMixin, Base):
     )
 
 
+    playlist_entries: Mapped[list["PlaylistTrack"]] = relationship(
+    back_populates="track",
+    cascade="all, delete",
+    passive_deletes=True,
+    lazy="raise",
+    )
+
+
 
 
 # --------------------------------------------------
@@ -414,4 +430,121 @@ class RefreshToken(Base):
         "expires_at <= absolute_expires_at",
         name="refresh_token_expiration_order",
     ),
+    )
+
+
+
+
+# --------------------------------------------------
+# Playlist
+# --------------------------------------------------
+
+class Playlist(TimestampMixin, Base):
+    __tablename__ = "playlists"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "users.id",
+            ondelete="CASCADE",
+        ),
+        nullable=False,
+        index=True,
+    )
+
+    name: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+    )
+
+    description: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    is_public: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default=false(),
+        nullable=False,
+    )
+
+    user: Mapped["User"] = relationship(
+        back_populates="playlists",
+        lazy="raise",
+    )
+
+    entries: Mapped[list["PlaylistTrack"]] = relationship(
+        back_populates="playlist",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="PlaylistTrack.position",
+        lazy="raise",
+    )
+
+
+
+# --------------------------------------------------
+# Playlist Track
+# --------------------------------------------------
+
+class PlaylistTrack(Base):
+    __tablename__ = "playlist_tracks"
+
+    playlist_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "playlists.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+    )
+
+    track_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True),
+        ForeignKey(
+            "tracks.id",
+            ondelete="CASCADE",
+        ),
+        primary_key=True,
+        index=True,
+    )
+
+    position: Mapped[int] = mapped_column(
+        Integer,
+        nullable=False,
+    )
+
+    added_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    playlist: Mapped["Playlist"] = relationship(
+        back_populates="entries",
+        lazy="raise",
+    )
+
+    track: Mapped["Track"] = relationship(
+        back_populates="playlist_entries",
+        lazy="raise",
+    )
+
+    __table_args__ = (
+        UniqueConstraint(
+            "playlist_id",
+            "position",
+            name="uq_playlist_tracks_playlist_id_position",
+        ),
+        CheckConstraint(
+            "position >= 1",
+            name="positive_position",
+        ),
     )

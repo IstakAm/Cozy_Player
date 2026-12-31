@@ -22,7 +22,9 @@ from app.main import app
 
 from app.core.config import settings
 from app.infrastructure.redis import redis_manager
-
+from app.modules.auth.repository import UserRepository
+from app.modules.auth.role_repository import RoleRepository
+from app.modules.auth.role_service import RoleManagementService
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
@@ -121,3 +123,96 @@ async def redis_client(monkeypatch):
 
     await redis.flushdb()
     await redis_manager.disconnect()
+
+
+async def create_test_access_token(
+    client,
+    db_session,
+    email: str,
+    admin: bool = False,
+) -> str:
+
+    password = "SecurePassword123!"
+
+    register_response = await client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "password": password,
+            "display_name": "Test User",
+        },
+    )
+
+    assert register_response.status_code == 201, (
+        register_response.text
+    )
+
+    if admin:
+        service = RoleManagementService(
+            db=db_session,
+            user_repository=UserRepository(db_session),
+            role_repository=RoleRepository(db_session),
+        )
+
+        await service.grant_admin(email)
+
+    login_response = await client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": email,
+            "password": password,
+        },
+        headers={
+            "X-CSRF-Protection": "1",
+        },
+    )
+
+    assert login_response.status_code == 200, (
+        login_response.text
+    )
+
+    return login_response.json()["access_token"]
+
+
+
+@pytest_asyncio.fixture
+async def authenticated_client(client, db_session):
+
+    token = await create_test_access_token(
+        client=client,
+        db_session=db_session,
+        email="listener@example.com",
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    ) as test_client:
+
+        yield test_client
+
+
+
+
+@pytest_asyncio.fixture
+async def admin_client(client, db_session):
+
+    token = await create_test_access_token(
+        client=client,
+        db_session=db_session,
+        email="admin@example.com",
+        admin=True,
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={
+            "Authorization": f"Bearer {token}",
+        },
+    ) as test_client:
+
+        yield test_client

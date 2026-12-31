@@ -16,7 +16,10 @@ from app.infrastructure.rate_limit import rate_limit
 from app.modules.tracks.dependencies import get_track_service
 from app.modules.tracks.service import TrackService
 from app.schemas.track import TrackResponse
-
+from app.modules.auth.dependencies import (
+    get_current_user,
+    get_current_admin,
+)
 
 router = APIRouter(
     tags=["Tracks"],
@@ -31,6 +34,7 @@ class TrackView:
     @router.get(
         "/tracks",
         response_model=list[TrackResponse],
+        dependencies=[Depends(get_current_user)],
     )
     async def list_tracks(
         self,
@@ -45,6 +49,7 @@ class TrackView:
     @router.get(
         "/tracks/{track_id}",
         response_model=TrackResponse,
+        dependencies=[Depends(get_current_user)],
     )
     async def get_track(
         self,
@@ -71,7 +76,8 @@ class TrackView:
                     requests=10,
                     window_seconds=60,
                 )
-            )
+            ),
+            Depends(get_current_admin),
         ],
     )
     async def upload_track_endpoint(

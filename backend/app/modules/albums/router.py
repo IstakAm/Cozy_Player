@@ -7,7 +7,10 @@ from fastapi_utils.cbv import cbv
 from app.modules.albums.dependencies import get_album_service
 from app.modules.albums.service import AlbumService
 from app.schemas.album import AlbumCreate, AlbumResponse
-
+from app.modules.auth.dependencies import (
+    get_current_user,
+    get_current_admin,
+)
 
 router = APIRouter(
     tags=["Albums"],
@@ -22,6 +25,7 @@ class AlbumView:
     @router.get(
         "/albums",
         response_model=list[AlbumResponse],
+        dependencies=[Depends(get_current_user)],
     )
     async def list_albums(
         self,
@@ -37,6 +41,7 @@ class AlbumView:
         "/albums",
         response_model=AlbumResponse,
         status_code=status.HTTP_201_CREATED,
+        dependencies=[Depends(get_current_admin)],
     )
     async def create_album(
         self,
